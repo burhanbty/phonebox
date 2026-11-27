@@ -50,6 +50,19 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 <p align="center"><img src="docs/hero-0.6.png" width="900" alt="PhoneBox on three phones showing automation, home and planner pages"><br>
 <sub>Example layouts with demo data.</sub></p>
 
+## Tablet Panel & Liquid Glass Edition
+
+This repository is a customized build based on [ersinkoc/phonebox](https://github.com/ersinkoc/phonebox) (`v0.9.32`, MIT License) adding tablet-focused ergonomics and a Liquid Glass visual theme:
+
+- **Tablet layout & named page bar (`tablet.css`, `main.js`)**: Automatically activates on tablet viewports (`>= 600px` on both edges) with responsive gutters, larger media/clock/stat cards, and labeled page navigation pills.
+- **Unified System & Processes tabs (`index.html`, `main.js`)**: Combines System and Processes pages under a single tablet navigation entry with an accessible tab bar (`ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard support) while keeping phone navigation unchanged.
+- **Tablet Shortcuts hub (`widgets/basic.js`)**: Adds real-time search, star/favorite pinning (persisted across reloads), and a Favorites filter directly inside the shortcuts widget, with full Turkish localization (`locale-tr.js`).
+- **Liquid Glass theme (`glass.css`, `BridgeActivity.kt`, `BridgeTheme.kt`)**: Translucent layered surfaces, ambient lighting gradients, frosted floating bars, and matching Android native setup/bridge screens.
+- **Playwright UI tests (`tools/ui-tests/tablet-panel.spec.js`)**: End-to-end tests covering tablet/phone navigation switching, shortcut favorites & search, soft-keyboard preservation, media touch targets, and System/Processes tab routing.
+
+<p align="center"><img src="docs/tablet-liquid-glass.png" width="900" alt="PhoneBox Tablet Panel with Liquid Glass theme"><br>
+<sub>Tablet Panel & Liquid Glass preview (demo data). Download the prebuilt APK from <a href="https://github.com/burhanbty/phonebox/releases/latest">Releases</a>.</sub></p>
+
 PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
 visual editor: **138 widgets**, **30 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.

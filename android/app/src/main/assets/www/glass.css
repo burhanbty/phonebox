@@ -1,0 +1,126 @@
+/* The backdrop is shared by every page so the translucent surfaces pick up the same light. */
+body {
+  --glass-edge: rgba(196, 222, 255, .26);
+  --glass-edge-dim: rgba(184, 215, 250, .15);
+  --glass-rim: inset 0 1px 0 rgba(245, 251, 255, .2), inset 0 -1px 0 rgba(2, 8, 21, .45);
+  --glass-shadow: var(--glass-rim), 0 16px 36px -22px rgba(0, 3, 13, .93);
+  --glass-scene: radial-gradient(105% 130% at -20% -40%, transparent 49%, rgba(125, 195, 249, .17) 57%, transparent 68%),
+    radial-gradient(100% 130% at 124% 125%, transparent 47%, rgba(137, 124, 230, .2) 60%, transparent 69%),
+    radial-gradient(ellipse at 8% -15%, rgba(95, 160, 243, .38), transparent 53%),
+    radial-gradient(ellipse at 96% 29%, rgba(var(--ambient), .17), transparent 59%),
+    radial-gradient(ellipse at 58% 115%, rgba(112, 99, 215, .28), transparent 56%),
+    linear-gradient(143deg, transparent 23%, rgba(83, 134, 195, .16) 36%, rgba(28, 56, 91, .09) 49%, transparent 65%);
+  --glass-panel: radial-gradient(ellipse at 9% -28%, rgba(217, 241, 255, .22), transparent 51%),
+    linear-gradient(148deg, rgba(143, 190, 240, .1), transparent 48%),
+    linear-gradient(155deg, rgba(16, 29, 49, .58), rgba(9, 18, 33, .77));
+  --glass-popover: radial-gradient(ellipse at 5% 0, rgba(184, 221, 255, .22), transparent 68%),
+    linear-gradient(150deg, rgba(27, 43, 64, .91), rgba(11, 22, 40, .94));
+  --glass-control: linear-gradient(155deg, rgba(215, 237, 255, .17), rgba(161, 194, 233, .055) 56%, rgba(4, 11, 24, .22));
+  --glass-selection: radial-gradient(ellipse at 19% -18%, rgba(220, 248, 255, .24), transparent 82%),
+    linear-gradient(155deg, rgba(var(--ambient), .27), rgba(var(--ambient), .12));
+}
+
+body::before, body.tablet-layout::before { background: var(--glass-scene); }
+body[data-theme="amoled"] { --glass-edge: rgba(208, 226, 247, .18); }
+
+/* Blur only floating chrome. Repeating cards and frequently updated widgets use gradients. */
+body :is(.card, .ov-tile):not(.w-processes, .w-shortcuts, .w-image, .w-photos, .w-camera, .w-note),
+.tablet-layout :is(.w-clock, .tablet-shortcuts),
+.tablet-layout .w-media {
+  background: var(--glass-panel);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+body :is(.w-image, .w-photos, .w-camera, .w-note) {
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+
+body .w-media, .tablet-layout .w-media {
+  background: radial-gradient(ellipse at 0 0, rgba(var(--ambient), .19), transparent 70%), var(--glass-panel);
+}
+body .w-media .art-wrap, .tablet-layout .w-media .art-wrap {
+  border: 1px solid rgba(213, 235, 255, .29);
+  box-shadow: var(--glass-rim), 0 13px 28px rgba(0, 4, 16, .49);
+}
+body .w-media .art-ph {
+  background: radial-gradient(ellipse at 25% 0, rgba(215, 247, 255, .22), transparent 62%),
+    repeating-radial-gradient(circle at 47% 53%, rgba(230, 253, 255, .07) 0 1px, transparent 2px 17px),
+    linear-gradient(148deg, rgba(var(--ambient), .32), rgba(8, 20, 42, .46));
+}
+body .w-media :is(.m-app, .vol, .m-swap),
+.tablet-layout .w-media :is(.m-app, .vol, .m-swap) {
+  background: var(--glass-control);
+  border-color: var(--glass-edge-dim);
+}
+body .w-media .m-app { border: 1px solid var(--glass-edge-dim); border-radius: 999px; padding-inline: 6px; }
+body .w-media .vol { border: 1px solid var(--glass-edge-dim); border-radius: 999px; }
+body .w-media .m-controls > .ic { background: var(--glass-control); box-shadow: var(--glass-rim); }
+body .w-media .m-controls > .ic.play, .tablet-layout .w-media .m-controls > .ic.play {
+  color: #0b162a;
+  background: radial-gradient(ellipse at 28% 5%, #fff, rgba(255, 255, 255, .24) 57%),
+    linear-gradient(150deg, #ecf9ff, #8eb6ea);
+  border: 1px solid rgba(247, 253, 255, .72);
+  box-shadow: inset 0 1px 1px #fff, inset 0 -3px 9px rgba(25, 71, 144, .26), 0 7px 18px rgba(1, 8, 26, .38);
+}
+body .w-media .bar::before { background: rgba(177, 215, 250, .19); }
+body .w-media .fill {
+  background: linear-gradient(90deg, rgba(var(--ambient), .61), rgb(var(--ambient)));
+}
+
+body .key {
+  background: radial-gradient(ellipse at 8% -24%, rgba(226, 246, 255, .24), transparent 55%),
+    linear-gradient(145deg, color-mix(in srgb, var(--k, #728dc7) 27%, transparent), transparent 85%),
+    linear-gradient(160deg, rgba(22, 38, 58, .68), rgba(9, 18, 32, .72));
+  border-color: color-mix(in srgb, var(--k, #728dc7) 34%, var(--glass-edge));
+  box-shadow: var(--glass-shadow);
+}
+body .key .k-icon { filter: drop-shadow(0 2px 4px rgba(0, 6, 21, .38)); }
+body .shortcut-star[aria-pressed="true"] { background: rgba(255, 214, 130, .11); }
+
+body :is(.proc, .pi, .ap-tile, .sess, .gh-pr, .dk-row, .ha-tile, .sl-tile,
+  .deck-channel, .deck-button, .deck-hold, .deck-trackpad, .radio-card, .chip-btn,
+  .pgb-b, .ap-opt, .shortcut-filter, .ps-btn:not(.danger, .armed)) {
+  background-image: var(--glass-control);
+  border-color: var(--glass-edge-dim);
+  box-shadow: var(--glass-rim);
+}
+body :is(.ap-tile.armed, .pgb-b.on, .shortcut-filter[aria-pressed="true"], .seg button.on) {
+  background-image: var(--glass-selection);
+}
+body :is(.seg, .ap-search, .ap-detail, .ap-custom input) {
+  background-color: rgba(5, 14, 29, .46);
+  border: 1px solid var(--glass-edge-dim);
+  box-shadow: inset 0 1px 5px rgba(0, 6, 20, .28);
+}
+body :is(.ap-search, .ap-custom input):focus-visible { border-color: var(--accent, #73d5db); }
+
+body #overview { background: var(--glass-scene), var(--bg); }
+body #approval { background: rgba(3, 8, 17, .77); }
+body :is(.p-sheet, .ap-card, #navCard, #navChip, #ptitle, #systemTabs, .toast) {
+  background: var(--glass-popover);
+  box-shadow: var(--glass-shadow);
+}
+body :is(.p-sheet, #ptitle, #systemTabs, #navChip) { border-color: var(--glass-edge); }
+body :is(.p-sheet, .ap-card) { border-radius: 25px; }
+body .ov-tile.on { border-color: rgba(var(--ambient), .75); }
+
+body #dots.pagebar, body.tablet-layout #dots:not(.pagebar) {
+  background: var(--glass-popover);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+body #dots.paused { border-color: rgba(245, 158, 11, .63); }
+body #dots.pagebar .dot.on, body.tablet-layout #dots:not(.pagebar) .dot.on, body .system-tab[aria-selected="true"] {
+  background: var(--glass-selection);
+  color: var(--text);
+  box-shadow: var(--glass-rim), 0 3px 8px rgba(0, 6, 20, .23);
+}
+body #dots .dot:focus-visible, body .system-tab:focus-visible { outline: 2px solid var(--accent, #a2d7ff); outline-offset: -2px; }
+
+@supports (backdrop-filter: blur(1px)) {
+  body :is(#systemTabs, #navCard, #navChip, #ptitle, .toast),
+  body #dots.pagebar, body.tablet-layout #dots:not(.pagebar) {
+    backdrop-filter: blur(18px) saturate(1.2);
+  }
+}

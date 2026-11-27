@@ -9,20 +9,26 @@ class BridgeTheme(context: Context) {
     private val density = context.resources.displayMetrics.density
     val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
-    val page = if (dark) 0xFF101114.toInt() else 0xFFF3F4F6.toInt()
-    val card = if (dark) 0xFF1B1D22.toInt() else 0xFFFFFFFF.toInt()
-    val cardStroke = if (dark) 0xFF2A2D34.toInt() else 0xFFE4E6EA.toInt()
+    val page = if (dark) 0xFF0B1424.toInt() else 0xFFE8F0FC.toInt()
+    val card = if (dark) 0xFF17283E.toInt() else 0xFFF6FAFF.toInt()
+    val cardStroke = if (dark) 0x668FAFD2 else 0xCCFFFFFF.toInt()
     val text = if (dark) 0xFFF1F2F4.toInt() else 0xFF15171A.toInt()
-    val muted = if (dark) 0xFF9BA1AB.toInt() else 0xFF5C6370.toInt()
+    val muted = if (dark) 0xFFB6C4D6.toInt() else 0xFF5C6370.toInt()
     val accent = 0xFF2F6FED.toInt()
-    /** The accent as text on a card: the blue reads at only 3.7:1 on the dark card, a lighter one at 7:1 (4.5:1 is the minimum). */
-    val accentText = if (dark) 0xFF7EA6FF.toInt() else accent
+    /** The accent as text is lighter than the button accent in dark mode. */
+    val accentText = if (dark) 0xFF9FCAFF.toInt() else accent
     val good = 0xFF2E9B57.toInt()
     val wait = 0xFFE0A100.toInt()
     val bad = 0xFFD9534F.toInt()
     val grey = 0xFF8A8F98.toInt()
 
     fun dp(v: Int) = (v * density).toInt()
+
+    fun pageBackground() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        if (dark) intArrayOf(0xFF1A3457.toInt(), page, 0xFF231C39.toInt())
+        else intArrayOf(0xFFD7E9FF.toInt(), page, 0xFFEBE2FA.toInt()),
+    )
 
     /**
      * Keeps [view]'s content clear of the status bar, the camera cut-out and the navigation bar (Android 15 draws apps edge to edge),
@@ -39,8 +45,13 @@ class BridgeTheme(context: Context) {
     }
 
     fun roundRect(color: Int, radiusDp: Int, strokeColor: Int? = null) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radiusDp).toFloat()
+        val isCard = color == card && strokeColor == cardStroke
+        if (isCard) {
+            orientation = GradientDrawable.Orientation.TL_BR
+            colors = if (dark) intArrayOf(0xE6364E6B.toInt(), 0xE617293F.toInt(), 0xD9132236.toInt())
+            else intArrayOf(0xFAFFFFFF.toInt(), 0xEAF3F9FF.toInt(), 0xE1E2EDFB.toInt())
+        } else setColor(color)
+        cornerRadius = dp(if (isCard) 22 else radiusDp).toFloat()
         if (strokeColor != null) setStroke(dp(1), strokeColor)
     }
 

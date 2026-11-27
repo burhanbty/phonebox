@@ -213,7 +213,7 @@ class BridgeActivity : Activity() {
             primaryButton(getString(R.string.bridge_access_button)) { openNotificationAccess() },
         ), 12)
         // the scroll view, not the column, keeps clear of the bars: with the padding on the column the cards scroll up under the clock
-        val scroll = ScrollView(this).apply { setBackgroundColor(theme.page); isFillViewport = true; addView(column) }
+        val scroll = ScrollView(this).apply { background = theme.pageBackground(); isFillViewport = true; addView(column) }
         theme.keepClearOfSystemBars(scroll)
         setContentView(scroll)
         // Android 15 draws the bars see-through over the page: in light mode their icons must be dark, or the clock is white on white

@@ -119,8 +119,13 @@ W.media = {
       'Internet Radio': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 6.8 18.5 2a1 1 0 0 1 .7 1.9L10.8 7H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2.2zm1.8 5.2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm6 1.5v1.8h4v-1.8h-4zm0 3.2v1.8h4v-1.8h-4z" fill="#38bdf8"/></svg>',
     };
     let artId = -1, volTimer = 0, volumeRelease = 0;
+    const clearArt = () => {
+      img.classList.remove('on');
+      setArtColor(null);
+    };
     img.addEventListener('load', () => { img.classList.add('on'); setArtColor(averageColor(img)); });
-    img.addEventListener('error', () => img.classList.remove('on'));
+    img.addEventListener('error', clearArt);
+    labelled(vol, tp('Volume'));
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
       haptic();
       const action = btn.dataset.media;
@@ -269,7 +274,7 @@ W.media = {
           q('.fill').style.width = '0';
           q('.m-pos').textContent = q('.m-dur').textContent = '0:00';
           ariaSec = -1; paintAria(0); bar.setAttribute('aria-disabled', 'true');
-          if (artId !== 0) { artId = 0; img.classList.remove('on'); setArtColor(null); }
+          if (artId !== 0) { artId = 0; img.removeAttribute('src'); clearArt(); }
           return;
         }
         box.classList.toggle('playing', m.playing);
@@ -298,8 +303,9 @@ W.media = {
         if (m.artId !== artId) {
           artId = m.artId;
           const phoneArt = m.artId && m.phone ? phoneMediaArt(m.artId) : '';
+          clearArt();
           if (phoneArt || (m.artId && !m.phone)) img.src = phoneArt || `${API}/art?id=${m.artId}`;
-          else { img.classList.remove('on'); setArtColor(null); }
+          else img.removeAttribute('src');
         }
       },
       destroy() { endScrub(false); cancelVolumeDrag(); },
@@ -949,7 +955,7 @@ function applyCycles(root) {
 
 W.shortcuts = {
   needs: ['state'],
-  create(box, { o }) {
+  create(box, { o, at, tablet }) {
     const all = cfg.shortcuts || [];
     const ids = Array.isArray(o.ids) && o.ids.length ? o.ids : null;
     const list = ids ? ids.map((id) => all.find((s) => s.id === id)).filter(Boolean) : all;
@@ -958,6 +964,7 @@ W.shortcuts = {
       return {};
     }
     const cols = Math.min(8, Math.max(1, o.columns || 4));
+    if (tablet && at?.w >= 6 && at.h >= 3) return tabletShortcuts(box, list, cols);
     const grid = h('div', 'deck-grid', ...list.map(keyButton));
     grid.style.gridTemplateColumns = `repeat(${Math.min(cols, list.length)}, 1fr)`;
     grid.style.gridTemplateRows = `repeat(${Math.ceil(list.length / cols)}, 1fr)`;
@@ -965,6 +972,64 @@ W.shortcuts = {
     return { update: () => applyToggles(box) };
   },
 };
+
+const SHORTCUT_FAVORITES = 'tabletShortcutFavorites';
+
+function tabletShortcuts(box, list, cols) {
+  const stored = store.get(SHORTCUT_FAVORITES, []);
+  const favorites = new Set(Array.isArray(stored) ? stored : []);
+  let onlyFavorites = false;
+  const search = labelled(h('input', 'ap-search'), tp('Search shortcuts'));
+  search.type = 'search';
+  search.placeholder = tp('Search shortcuts');
+  search.autocomplete = 'off';
+  search.spellcheck = false;
+  const filter = h('button', 'shortcut-filter', icon('star'), tp('Favorites'));
+  filter.type = 'button';
+  const count = h('span', 'shortcut-count');
+  count.setAttribute('aria-live', 'polite');
+  const grid = h('div', 'deck-grid shortcut-tiles');
+  grid.style.setProperty('--deck-cols', cols);
+  const empty = h('div', 'empty shortcut-empty');
+  box.classList.add('tablet-shortcuts');
+  box.append(h('div', 'shortcut-toolbar', h('div', 'shortcut-heading', h('h2', '', tp('Shortcuts')), count),
+    h('div', 'shortcut-search', icon('search'), search), filter), grid, empty);
+
+  const searchable = (s) => s.toLocaleLowerCase(LOCALE).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const entries = list.map((s) => {
+    const key = keyButton(s);
+    const star = labelled(h('button', 'shortcut-star', icon('star')), tpv('Favorite {name}', { name: s.label || s.id }));
+    star.type = 'button';
+    star.addEventListener('click', () => {
+      haptic();
+      if (!favorites.delete(s.id)) favorites.add(s.id);
+      store.set(SHORTCUT_FAVORITES, [...favorites]);
+      render();
+      (star.isConnected ? star : filter).focus({ preventScroll: true });
+    });
+    return { id: s.id, text: searchable(`${s.label || ''} ${s.id}`), star, tile: h('div', 'shortcut-tile', key, star) };
+  });
+
+  function render() {
+    const query = searchable(search.value.trim());
+    const visible = entries.filter((s) => (!onlyFavorites || favorites.has(s.id)) && s.text.includes(query));
+    visible.sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)));
+    for (const item of visible) item.star.setAttribute('aria-pressed', String(favorites.has(item.id)));
+    filter.setAttribute('aria-pressed', String(onlyFavorites));
+    if (grid.children.length !== visible.length || visible.some((item, i) => grid.children[i] !== item.tile)) {
+      grid.replaceChildren(...visible.map((item) => item.tile));
+    }
+    count.textContent = tpv(visible.length === 1 ? '{count} shortcut' : '{count} shortcuts', { count: visible.length });
+    empty.textContent = tp(onlyFavorites && !query ? 'Tap the star on a shortcut to add it here' : 'No matching shortcuts');
+    empty.hidden = visible.length > 0;
+    grid.hidden = visible.length === 0;
+  }
+
+  filter.addEventListener('click', () => { haptic(); onlyFavorites = !onlyFavorites; render(); });
+  search.addEventListener('input', render);
+  render();
+  return { update: () => applyToggles(box) };
+}
 
 W.button = {
   bare: true, needs: ['state'],

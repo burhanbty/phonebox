@@ -1,7 +1,7 @@
 // PhoneBox desk panel: core, pages, navigation and data from the agent. The widgets live in widgets/*.js;
 // they import what they need from here, so this module must not run code that needs them while it loads
 // (the start section at the end runs after every module has loaded).
-import { designGrid, gridForViewport, placeWidget, widgetsOnGrid } from './grid.js';
+import { designGrid, gridForViewport, placeWidget, TABLET_MIN_PX, widgetsOnGrid } from './grid.js';
 import { W } from './registry.js';
 import './appearance.js';
 import { cached } from './widgets/helpers.js';
@@ -393,6 +393,7 @@ const ICONS = {
   'trash-2': 'M3 6h18|M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6|M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2|M10 11L10 17|M14 11L14 17',
   'umbrella': 'M22 12a10.06 10.06 1 0 0-20 0Z|M12 12v8a2 2 0 0 0 4 0|M12 2v1',
   'volume-1': 'M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z|M16 9a5 5 0 0 1 0 6',
+  'search': 'M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0|m20 20-4-4',
 };
 
 // Lucide shapes with several elements are stored as one path per element, joined with '|'.
@@ -1599,6 +1600,52 @@ export let mounted = [];     // { pi, def, inst, ctx, dirty }
 export let layoutKey = '';
 export let curPage = 0;
 let lastHour12 = null;
+let systemViews = [];
+let pageEntries = [];
+const systemTabs = $('systemTabs');
+
+const pageEntry = (i) => (systemViews.includes(i) ? systemViews[0] : i);
+const systemPanelId = (i) => `system-view-${i}`;
+const systemTabId = (i) => `system-tab-${i}`;
+
+function buildSystemTabs() {
+  systemTabs.setAttribute('aria-label', tp('System views'));
+  systemTabs.replaceChildren(...systemViews.map((i) => {
+    const p = pages[i];
+    const tab = h('button', 'system-tab', p.icon ? rich(p.icon) : null, h('span', '', p.title));
+    tab.type = 'button';
+    tab.id = systemTabId(i);
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', systemPanelId(i));
+    tab.addEventListener('click', () => {
+      if (i !== curPage) { haptic(); goPage(i, true); }
+    });
+    tab.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const other = systemViews.find((view) => view !== i);
+      const target = { ArrowLeft: other, ArrowRight: other, Home: systemViews[0], End: systemViews[1] }[e.key];
+      if (target === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      goPage(target, true);
+      $(systemTabId(target)).focus({ preventScroll: true });
+    });
+    return tab;
+  }));
+}
+
+function updateSystemTabs() {
+  systemTabs.hidden = !systemViews.includes(curPage);
+  for (const i of systemViews) {
+    const active = i === curPage;
+    const tab = $(systemTabId(i));
+    const panel = $(systemPanelId(i));
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    panel.setAttribute('aria-hidden', String(!active));
+    panel.inert = !active;
+  }
+}
 
 export const isPortrait = () => window.innerHeight > window.innerWidth * 1.05;
 
@@ -1618,24 +1665,39 @@ export function portraitLayout(widgets, cols = 6) {
 
 // Settings › Display › More rows on a tablet. Off by default, so an arranged tablet keeps its 12 × 6 pages.
 const gridOptions = () => ({ tabletRows: cfg.display?.tabletRows === true });
+let layoutWidth = 0, layoutHeight = 0;
 
 export function buildLayout() {
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
   const next = enabled.length ? enabled : FALLBACK_PAGES;
-  const viewport = gridForViewport(window.innerWidth, window.innerHeight, gridOptions());
+  const width = window.innerWidth, height = window.innerHeight;
+  // An Android keyboard can shorten the WebView below the tablet breakpoint. Rebuilding would remove its focused input.
+  if (width !== layoutWidth || height >= layoutHeight || !document.activeElement?.matches('.tablet-shortcuts .ap-search')) {
+    layoutWidth = width;
+    layoutHeight = height;
+  }
+  const tablet = Math.min(layoutWidth, layoutHeight) >= TABLET_MIN_PX;
+  const viewport = gridForViewport(layoutWidth, layoutHeight, gridOptions());
   const portrait = viewport.portrait;
-  const designed = designGrid(window.innerWidth, window.innerHeight, gridOptions());
+  const designed = designGrid(layoutWidth, layoutHeight, gridOptions());
   document.documentElement.style.setProperty('--pb-cols', String(designed.cols));
   document.documentElement.style.setProperty('--pb-rows', String(designed.rows));
   const h12 = hour12();
   // the active language belongs in the key: the widgets render their texts once, when they are created; so does the
   // Home Assistant address, which the dashboard widget reads once
-  const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, tablet, I18n?.getLang()]);
   if (key === layoutKey) return;
   layoutKey = key;
+  document.body.classList.toggle('tablet-layout', tablet);
   lastHour12 = h12;
   const prevId = pages[curPage]?.id;
   pages = next;
+  const system = pages.findIndex((p) => p.id === 'system');
+  const processes = pages.findIndex((p) => (p.id === 'procs' || p.id === 'processes') && p.widgets.some((w) => w.type === 'processes'));
+  // Keep the original page ids and widgets so settings, rules and direct links still address either view.
+  systemViews = tablet && system >= 0 && processes >= 0 ? [system, processes] : [];
+  pageEntries = pages.map((_, i) => i).filter((i) => pageEntry(i) === i);
+  document.body.classList.toggle('single-page', pageEntries.length === 1);
   for (const m of mounted) { try { m.inst.destroy?.(); } catch (_) {} }
   mounted = [];
   closeSheet();
@@ -1663,13 +1725,19 @@ export function buildLayout() {
       const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
       box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       grid.appendChild(box);
-      const ctx = { page: p, w, o: w.options || {}, box, appearance, at, reflow: () => reflowPage(pi) };
+      const ctx = { page: p, w, o: w.options || {}, box, appearance, at, tablet, reflow: () => reflowPage(pi) };
       let inst;
       try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
       PhoneBoxAppearance.widget(box, appearance);
       mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
     }
     const sec = h('section', 'page', grid);
+    if (systemViews.includes(pi)) {
+      sec.classList.add('system-view');
+      sec.id = systemPanelId(pi);
+      sec.setAttribute('role', 'tabpanel');
+      sec.setAttribute('aria-labelledby', systemTabId(pi));
+    }
     // a page's photo background (Settings › Pages): a dimmed picture from the Photo frame's folder behind the
     // widgets; the layers crossfade like the Photo frame widget does
     if (p.photoBg?.enabled) {
@@ -1693,7 +1761,9 @@ export function buildLayout() {
     pagePaused = false;
     pausedPageId = null;
   }
+  buildSystemTabs();
   buildDots();
+  applyPageBar();
   curPage = -1;
   goPage(idx, true);
   requestAnimationFrame(() => setActive(true));
@@ -1883,7 +1953,7 @@ export function togglePagePaused() {
 
 export function buildDots() {
   const dots = $('dots');
-  if (pages.length < 2) {
+  if (pageEntries.length < 2) {
     pagePauseBtn = pageAllBtn = null;
     dots.replaceChildren();
     dots.classList.remove('paused');
@@ -1916,8 +1986,8 @@ export function buildDots() {
     if (scrubbed) { scrubbed = false; return; } // the touch that opened the page bar
     openOverview();
   });
-  dots.style.setProperty('--n', pages.length);
-  dots.replaceChildren(...pages.map(dot), pageAllBtn, pagePauseBtn);
+  dots.style.setProperty('--n', pageEntries.length);
+  dots.replaceChildren(...pageEntries.map((i) => dot(pages[i], i)), pageAllBtn, pagePauseBtn);
   dots.hidden = false;
   syncPagePauseUi();
   fitPageBar();
@@ -1953,8 +2023,14 @@ export function reflowPage(pi) {
 }
 
 export function updateDots() {
-  $('dots').querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === curPage));
-  $('dots').querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === curPage));
+  const active = pageEntry(curPage);
+  $('dots').querySelectorAll('.dot').forEach((d) => {
+    const current = +d.dataset.i === active;
+    d.classList.toggle('on', current);
+    d.querySelector('i').classList.toggle('on', current);
+    if (current) d.setAttribute('aria-current', 'page');
+    else d.removeAttribute('aria-current');
+  });
 }
 
 export let snapTimer = 0;
@@ -2244,7 +2320,7 @@ function showPageName(i, hold = false) {
 }
 export function flashTitle() {
   if (scrubFrom?.at != null) return; // the slide along the dots names the page under the finger
-  showPageName(curPage);
+  showPageName(systemViews.includes(curPage) ? -1 : curPage);
 }
 
 export function onScroll() {
@@ -2254,6 +2330,7 @@ export function onScroll() {
   curPage = p;
   if (prev >= 0 && pagePaused) setPagePaused(false, { feedback: false, resume: false });
   updateDots();
+  updateSystemTabs();
   flashTitle();
   setActive();
   if (sheet) closeSheet();
@@ -2277,11 +2354,13 @@ export function openOverview() {
     // Tracks follow the same grid as the icons, even when the page layout was not rebuilt after a resize.
     map.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
     map.style.gridTemplateRows = `repeat(${g.rows}, 1fr)`;
-    const t = h('button', 'ov-tile' + (i === curPage ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
-    t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(i, true); });
+    const active = i === pageEntry(curPage);
+    const target = active ? curPage : i;
+    const t = h('button', 'ov-tile' + (active ? ' on' : ''), map, h('div', 'ov-name', h('b', null, `${i + 1}`), rich(` ${p.icon || ''} ${p.title}`)));
+    t.addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); goPage(target, true); });
     return t;
   };
-  $('ovGrid').replaceChildren(...pages.map(tile));
+  $('ovGrid').replaceChildren(...pageEntries.map((i) => tile(pages[i], i)));
   renderRulesBtn();
   // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
   // says it has a bridge (macOS). A Windows or Linux agent, or one from before the bridge, sends no such flag: no button.
@@ -2295,7 +2374,7 @@ export function openOverview() {
     b.addEventListener('click', (e) => { e.stopPropagation(); switchPc(pc); });
     return b;
   }) : []));
-  $('ovGrid').style.setProperty('--n', Math.min(4, Math.ceil(Math.sqrt(pages.length * 1.6))));
+  $('ovGrid').style.setProperty('--n', Math.min(4, Math.ceil(Math.sqrt(pageEntries.length * 1.6))));
   ov.hidden = false;
 }
 window.openOverview = openOverview;
@@ -2335,7 +2414,7 @@ function showPageBar() {
 }
 export function applyPageBar() {
   const mode = pageBarMode(), side = pageBarSide();
-  const docked = mode === 'bar' && pages.length > 1;
+  const docked = mode === 'bar' && pageEntries.length > 1;
   const shown = docked || (mode === 'auto' && pageBarOpen);
   const key = `${mode}|${side}|${docked}|${shown}`;
   if (key === pageBarKey) return;
@@ -2371,10 +2450,10 @@ const across = (e) => (barVertical() ? e.clientX : e.clientY);
 function dotAt(a) {
   const v = barVertical();
   let best = 0, gap = Infinity;
-  $('dots').querySelectorAll('.dot').forEach((d, i) => {
+  $('dots').querySelectorAll('.dot').forEach((d) => {
     const r = d.getBoundingClientRect();
     const dist = v ? Math.abs(a - (r.top + r.height / 2)) : Math.abs(a - (r.left + r.width / 2));
-    if (dist < gap) { gap = dist; best = i; }
+    if (dist < gap) { gap = dist; best = +d.dataset.i; }
   });
   return best;
 }
@@ -2428,8 +2507,8 @@ $('dots').addEventListener('pointermove', (e) => {
   const at = dotAt(along(e));
   if (at === scrubFrom.at) return;
   scrubFrom.at = at;
-  $('dots').querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('aim', i === at));
-  $('dots').querySelectorAll('.dot')[at]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // a bar with more pages than fit
+  $('dots').querySelectorAll('.dot').forEach((d) => d.classList.toggle('aim', +d.dataset.i === at));
+  $('dots').querySelector('.dot.aim')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // a bar with more pages than fit
   showPageName(at, true);
   haptic();
 });
@@ -2440,7 +2519,7 @@ $('dots').addEventListener('pointerup', (e) => {
   if (at === null) return;
   scrubbed = true; // the click that follows a scrub opens nothing
   setTimeout(() => { scrubbed = false; }, 0);
-  if (at !== curPage) goPage(at, true);
+  if (at !== pageEntry(curPage)) goPage(at, true);
   else flashTitle();
 });
 $('dots').addEventListener('pointercancel', endScrub);
@@ -2461,7 +2540,7 @@ $('dots').addEventListener('click', (e) => {
   if (e.target.closest('.page-pause, .page-all')) return;
   const dot = e.target.closest('.dot');
   const i = dot ? +dot.dataset.i : -1;
-  if (i >= 0 && i !== curPage && i < pages.length) { haptic(); goPage(i, Math.abs(i - curPage) > 1); return; }
+  if (i >= 0 && i !== pageEntry(curPage) && i < pages.length) { haptic(); goPage(i, Math.abs(i - curPage) > 1); return; }
   openOverview();
 });
 

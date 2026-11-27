@@ -1209,6 +1209,15 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Plex playlists (none ticked = all)": "Plex çalma listeleri (hiçbiri işaretli değil = hepsi)"
     },
     "panel": {
+      "System views": "Sistem görünümleri",
+      "Shortcuts": "Kısayollar",
+      "Search shortcuts": "Kısayol ara",
+      "Favorites": "Favoriler",
+      "Favorite {name}": "{name} favorisi",
+      "{count} shortcut": "{count} kısayol",
+      "{count} shortcuts": "{count} kısayol",
+      "No matching shortcuts": "Eşleşen kısayol yok",
+      "Tap the star on a shortcut to add it here": "Buraya eklemek için kısayolun yıldızına dokun",
       "% load": "% yükleme",
       "5-hour": "5 saat.",
       "5-hour session": "5 saatlik bir oturum.",
